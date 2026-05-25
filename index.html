@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سجل الأعمال">
+<meta name="theme-color" content="#1a2744">
+<meta name="description" content="تطبيق لتسجيل أعمال العمال اليومية">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>سجل الأعمال اليومي</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:#1a2744; --blue:#2563eb; --sky:#3b82f6;
+  --gold:#f59e0b; --green:#16a34a; --red:#dc2626;
+  --bg:#f0f4ff; --card:#fff; --border:#dde6f5;
+  --text:#1e293b; --muted:#64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;direction:rtl}
+
+/* NAV TABS */
+.nav{background:linear-gradient(135deg,var(--navy),#243b6e);position:sticky;top:0;z-index:100;box-shadow:0 4px 20px rgba(26,39,68,.35)}
+.nav-top{display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+.nav-top h1{color:#fff;font-size:1.2rem;font-weight:900}
+.nav-top .date{color:rgba(255,255,255,.75);font-size:.82rem;font-weight:600}
+.tabs{display:flex;padding:0 16px}
+.tab{color:rgba(255,255,255,.6);padding:10px 18px;cursor:pointer;font-size:.88rem;font-weight:700;border-bottom:3px solid transparent;transition:all .2s}
+.tab:hover{color:#fff}
+.tab.active{color:#fff;border-bottom-color:var(--gold)}
+
+/* PAGES */
+.page{display:none;max-width:1100px;margin:0 auto;padding:22px 16px 70px}
+.page.active{display:block}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;border-radius:10px;font-family:'Cairo',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;border:none;transition:all .18s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-gold{background:var(--gold);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-red{background:var(--red);color:#fff}
+.btn-outline{background:#fff;color:var(--navy);border:1.5px solid var(--border)}
+.btn-sm{padding:6px 13px;font-size:.8rem;border-radius:8px}
+
+/* CARDS */
+.card{background:var(--card);border-radius:16px;border:1.5px solid var(--border);margin-bottom:20px;overflow:hidden;box-shadow:0 2px 12px rgba(37,99,235,.07)}
+.card-head{background:linear-gradient(90deg,var(--navy),#2c4a8a);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
+.card-head h3{font-size:.98rem;font-weight:800}
+.card-head .meta{font-size:.76rem;opacity:.7;margin-top:2px}
+.card-body{padding:16px}
+
+/* ACTION BAR */
+.action-bar{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+
+/* STATS */
+.stats{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat{flex:1;min-width:110px;background:var(--card);border-radius:12px;border:1.5px solid var(--border);padding:14px;text-align:center}
+.stat .val{font-size:1.65rem;font-weight:900;color:var(--navy);line-height:1}
+.stat .lbl{font-size:.72rem;color:var(--muted);margin-top:3px;font-weight:600}
+
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+thead th{background:#f1f5fe;color:var(--navy);font-size:.8rem;font-weight:800;padding:9px 12px;text-align:center;border-bottom:2px solid var(--border);white-space:nowrap}
+tbody tr{border-bottom:1px solid #eef2fb;transition:background .12s}
+tbody tr:hover{background:#f7f9ff}
+tbody tr:last-child{border-bottom:none}
+td{padding:8px 10px;font-size:.86rem;text-align:center;vertical-align:middle}
+td select,td input{width:100%;border:1.5px solid transparent;border-radius:7px;padding:5px 8px;font-family:'Cairo',sans-serif;font-size:.84rem;background:#f8faff;color:var(--text);transition:border .15s}
+td select:focus,td input:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+
+/* DAY CARD */
+.day-card{background:var(--card);border-radius:16px;border:1.5px solid var(--border);margin-bottom:20px;overflow:hidden;box-shadow:0 2px 12px rgba(37,99,235,.07);animation:slideIn .28s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+.day-head{background:linear-gradient(90deg,var(--navy),#2c4a8a);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
+.day-title{font-size:.98rem;font-weight:800}
+.day-meta{font-size:.74rem;opacity:.7;margin-top:2px}
+.day-actions{display:flex;gap:7px}
+.icon-btn{background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:7px;padding:5px 11px;cursor:pointer;font-size:.78rem;font-family:'Cairo',sans-serif;font-weight:700;transition:background .15s}
+.icon-btn:hover{background:rgba(255,255,255,.28)}
+
+/* MANAGE LISTS */
+.list-manage{display:flex;flex-direction:column;gap:8px}
+.list-item{display:flex;align-items:center;justify-content:space-between;background:#f8faff;border:1.5px solid var(--border);border-radius:10px;padding:10px 14px}
+.list-item .name{font-weight:700;font-size:.9rem;color:var(--navy)}
+.list-item .sub{font-size:.76rem;color:var(--muted);margin-top:2px}
+.list-item .del-btn{background:#fee2e2;color:#dc2626;border:none;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:.78rem;font-family:'Cairo',sans-serif;font-weight:700}
+.list-item .del-btn:hover{background:#fca5a5}
+
+.add-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding:14px;background:#f8faff;border-radius:12px;border:1.5px dashed var(--border)}
+.add-form input,.add-form select{flex:1;min-width:120px;border:1.5px solid var(--border);border-radius:8px;padding:8px 11px;font-family:'Cairo',sans-serif;font-size:.86rem;background:#fff;color:var(--text)}
+.add-form input:focus,.add-form select:focus{outline:none;border-color:var(--blue)}
+.add-form label{width:100%;font-size:.78rem;font-weight:700;color:var(--muted)}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--navy);color:#fff;padding:11px 24px;border-radius:12px;font-size:.88rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .3s ease;z-index:999;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* EMPTY */
+.empty{text-align:center;padding:52px 20px;color:var(--muted)}
+.empty .icon{font-size:3rem;margin-bottom:12px}
+.empty h3{font-size:1rem;font-weight:800;color:var(--navy);margin-bottom:6px}
+
+/* SECTION TITLE */
+.sec-title{font-size:.95rem;font-weight:800;color:var(--navy);margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border)}
+
+/* tag */
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.75rem;font-weight:700}
+.tag-blue{background:#dbeafe;color:#1d4ed8}
+.tag-green{background:#dcfce7;color:#166534}
+.tag-red{background:#fee2e2;color:#991b1b}
+.tag-yellow{background:#fef9c3;color:#854d0e}
+.tag-gray{background:#f1f5f9;color:#64748b}
+
+/* PRINT PREVIEW OVERLAY */
+.preview-overlay{display:none;position:fixed;inset:0;background:rgba(10,18,40,.72);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.preview-overlay.open{display:flex}
+.preview-box{background:#fff;border-radius:16px;padding:20px;max-width:96vw;max-height:88vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.preview-actions{display:flex;gap:10px}
+#printTable{font-family:'Cairo',sans-serif;border-collapse:collapse;width:100%;direction:rtl;min-width:700px}
+#printTable th{background:#1a2744;color:#fff;padding:10px 14px;font-size:13px;text-align:center}
+#printTable td{padding:9px 13px;font-size:12px;text-align:center;border-bottom:1px solid #dde6f5}
+#printTable tr:nth-child(even) td{background:#f0f4ff}
+#printTable .name-cell{font-weight:700;text-align:right;color:#1a2744}
+.print-wrap{min-width:700px}
+.print-header{background:linear-gradient(90deg,#1a2744,#2c4a8a);color:#fff;padding:16px 20px;border-radius:10px 10px 0 0;direction:rtl}
+.print-header h2{font-size:1.05rem;font-weight:900;font-family:'Cairo',sans-serif;margin:0}
+.print-header .ph-sub{font-size:.76rem;opacity:.75;margin-top:3px;font-family:'Cairo',sans-serif}
+.loading-spinner{width:44px;height:44px;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-msg{color:#fff;font-weight:700;font-size:.9rem;margin-top:8px}
+
+/* PWA INSTALL BANNER */
+#installBanner{display:none;position:fixed;bottom:0;left:0;right:0;background:linear-gradient(135deg,var(--navy),#2c4a8a);color:#fff;padding:14px 20px;z-index:1000;box-shadow:0 -4px 20px rgba(0,0,0,.3);align-items:center;justify-content:space-between;gap:12px}
+#installBanner.show{display:flex}
+#installBanner .install-text{font-size:.88rem;font-weight:700;flex:1}
+#installBanner .install-text span{display:block;font-size:.74rem;font-weight:500;opacity:.8;margin-top:2px}
+.install-btns{display:flex;gap:8px}
+.btn-install{background:var(--gold);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-family:'Cairo',sans-serif;font-size:.85rem;font-weight:800;cursor:pointer}
+.btn-dismiss{background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:10px;padding:9px 14px;font-family:'Cairo',sans-serif;font-size:.82rem;font-weight:700;cursor:pointer}
+/* OFFLINE INDICATOR */
+#offlineBadge{display:none;position:fixed;top:8px;right:8px;background:#dc2626;color:#fff;padding:4px 12px;border-radius:20px;font-size:.75rem;font-weight:800;z-index:200}
+#offlineBadge.show{display:block}
+/* safe area padding for iOS */
+body{padding-bottom:env(safe-area-inset-bottom)}
+.nav{padding-top:env(safe-area-inset-top)}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-top">
+    <h1>🏗️ سجل الأعمال</h1>
+    <div class="date" id="headerDate"></div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="showPage('daily')">📅 اليومي</div>
+    <div class="tab" onclick="showPage('workers')">👷 العمال</div>
+    <div class="tab" onclick="showPage('villas')">🏠 الفيلات</div>
+    <div class="tab" onclick="showPage('tasks')">🔧 الأعمال</div>
+    <div class="tab" onclick="showPage('reports')">📊 التقارير</div>
+  </div>
+</div>
+
+<!-- PAGE: DAILY -->
+<div class="page active" id="page-daily">
+  <div class="stats">
+    <div class="stat"><div class="val" id="s-days">0</div><div class="lbl">أيام مسجلة</div></div>
+    <div class="stat"><div class="val" id="s-tasks">0</div><div class="lbl">إجمالي المهام</div></div>
+    <div class="stat"><div class="val" id="s-done">0</div><div class="lbl">تم ✓</div></div>
+    <div class="stat"><div class="val" id="s-hours">0</div><div class="lbl">ساعات</div></div>
+  </div>
+  <div class="action-bar">
+    <button class="btn btn-primary" onclick="addNewDay()">➕ يوم جديد</button>
+    <button class="btn btn-green"   onclick="exportExcel()">📥 تحميل Excel</button>
+    <button class="btn btn-gold"    onclick="exportTodayImage()">🖼️ صورة اليوم</button>
+    <button class="btn btn-outline"  onclick="exportTodayPDF()">📄 PDF اليوم</button>
+  </div>
+  <div id="daysContainer"></div>
+</div>
+
+<!-- PAGE: WORKERS -->
+<div class="page" id="page-workers">
+  <p class="sec-title">👷 إدارة العمال</p>
+  <div class="list-manage" id="workersList"></div>
+  <div class="add-form" id="addWorkerForm">
+    <label>➕ إضافة عامل جديد</label>
+    <input type="text" id="wName" placeholder="اسم العامل *">
+    <select id="wVilla"><option value="">اختار فيلا</option></select>
+    <select id="wTask"><option value="">اختار شغل</option></select>
+    <input type="text" id="wPct" placeholder="النسبة مثال: 75%">
+    <button class="btn btn-primary" onclick="addWorker()">إضافة</button>
+  </div>
+</div>
+
+<!-- PAGE: VILLAS -->
+<div class="page" id="page-villas">
+  <p class="sec-title">🏠 إدارة الفيلات</p>
+  <div class="list-manage" id="villasList"></div>
+  <div class="add-form">
+    <label>➕ إضافة فيلا جديدة</label>
+    <input type="text" id="vNum" placeholder="رقم الفيلا *">
+    <input type="text" id="vBlock" placeholder="البلوك / المنطقة">
+    <input type="text" id="vOwner" placeholder="اسم المالك (اختياري)">
+    <button class="btn btn-primary" onclick="addVilla()">إضافة</button>
+  </div>
+</div>
+
+<!-- PAGE: TASKS -->
+<div class="page" id="page-tasks">
+  <p class="sec-title">🔧 إدارة الأعمال</p>
+  <div class="list-manage" id="tasksList"></div>
+  <div class="add-form">
+    <label>➕ إضافة عمل جديد</label>
+    <input type="text" id="tName" placeholder="اسم العمل *">
+    <input type="text" id="tCategory" placeholder="التصنيف (كهرباء، سباكة، بناء...)">
+    <button class="btn btn-primary" onclick="addTask()">إضافة</button>
+  </div>
+</div>
+
+<!-- PAGE: REPORTS -->
+<div class="page" id="page-reports">
+  <p class="sec-title">📊 تقارير</p>
+  <div class="stats" style="margin-bottom:22px">
+    <div class="stat"><div class="val" id="r-workers">0</div><div class="lbl">عمال</div></div>
+    <div class="stat"><div class="val" id="r-villas">0</div><div class="lbl">فيلات</div></div>
+    <div class="stat"><div class="val" id="r-tasks-total">0</div><div class="lbl">مهام كلية</div></div>
+    <div class="stat"><div class="val" id="r-done-pct">0%</div><div class="lbl">نسبة الإنجاز</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>📋 إنجاز كل عامل</h3></div>
+    <div class="card-body table-wrap">
+      <table>
+        <thead><tr><th>العامل</th><th>مهام</th><th>تم</th><th>ساعات</th><th>آخر شغل</th></tr></thead>
+        <tbody id="rWorkers"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>🏠 إنجاز كل فيلا</h3></div>
+    <div class="card-body table-wrap">
+      <table>
+        <thead><tr><th>الفيلا</th><th>مهام</th><th>تم</th><th>ساعات</th><th>آخر عمل</th></tr></thead>
+        <tbody id="rVillas"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- PREVIEW OVERLAY -->
+<div class="preview-overlay" id="previewOverlay">
+  <div id="previewSpinner" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+    <div class="loading-spinner"></div>
+    <div class="loading-msg">جاري التجهيز...</div>
+  </div>
+  <div id="previewContent" style="display:none;flex-direction:column;align-items:center;gap:14px">
+    <div class="preview-box" id="previewBox">
+      <div class="print-wrap" id="printWrap">
+        <div class="print-header">
+          <h2 id="printTitle">تقرير اليوم</h2>
+          <div class="ph-sub" id="printSubtitle"></div>
+        </div>
+        <table id="printTable">
+          <thead>
+            <tr>
+              <th style="min-width:130px">اسم العامل</th>
+              <th style="min-width:90px">الفيلا</th>
+              <th style="min-width:150px">الشغل</th>
+              <th style="min-width:75px">النسبة</th>
+              <th style="min-width:110px">الحالة</th>
+              <th style="min-width:65px">ساعات</th>
+              <th style="min-width:160px">ملاحظات</th>
+            </tr>
+          </thead>
+          <tbody id="printBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="preview-actions">
+      <button class="btn btn-gold"    onclick="doDownloadImage()">🖼️ حمّل صورة PNG</button>
+      <button class="btn btn-primary" onclick="doDownloadPDF()">📄 حمّل PDF</button>
+      <button class="btn btn-outline" onclick="closePreview()">✕ إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════
+function loadData() {
+  return {
+    workers: JSON.parse(localStorage.getItem('wk_workers') || 'null') || [
+      {id:1, name:"احمد شتا",   villa:"204",       task:"تيست",               pct:"70%"},
+      {id:2, name:"محمد بدوي",  villa:"205",       task:"تيست",               pct:"70%"},
+      {id:3, name:"اسلام عماد", villa:"338",       task:"لايت سور",            pct:"90%"},
+      {id:4, name:"باسم كامل",  villa:"338",       task:"فيرست فلور لايت",     pct:"80%"},
+      {id:5, name:"محمد منير",  villa:"275 & 268", task:"لايت روف",            pct:""},
+      {id:6, name:"حسين",       villa:"338 & 342", task:"بوندري / واير السور", pct:""},
+    ],
+    villas: JSON.parse(localStorage.getItem('wk_villas') || 'null') || [
+      {id:1,num:"204",block:"",owner:""},
+      {id:2,num:"205",block:"",owner:""},
+      {id:3,num:"268",block:"",owner:""},
+      {id:4,num:"275",block:"",owner:""},
+      {id:5,num:"338",block:"",owner:""},
+      {id:6,num:"342",block:"",owner:""},
+    ],
+    tasks: JSON.parse(localStorage.getItem('wk_tasks') || 'null') || [
+      {id:1,name:"تيست",         category:"كهرباء"},
+      {id:2,name:"بوندري",       category:"بناء"},
+      {id:3,name:"لايت سور",     category:"كهرباء"},
+      {id:4,name:"لايت روف",     category:"كهرباء"},
+      {id:5,name:"واير",         category:"كهرباء"},
+      {id:6,name:"واير السور",   category:"كهرباء"},
+      {id:7,name:"فيرست فلور لايت",category:"كهرباء"},
+      {id:8,name:"حفر",          category:"بناء"},
+      {id:9,name:"صب",           category:"بناء"},
+      {id:10,name:"تشطيب",       category:"تشطيبات"},
+    ],
+    days: JSON.parse(localStorage.getItem('wk_days') || '[]'),
+  };
+}
+
+let D = loadData();
+
+function save() {
+  localStorage.setItem('wk_workers', JSON.stringify(D.workers));
+  localStorage.setItem('wk_villas',  JSON.stringify(D.villas));
+  localStorage.setItem('wk_tasks',   JSON.stringify(D.tasks));
+  localStorage.setItem('wk_days',    JSON.stringify(D.days));
+}
+
+function nextId(arr) { return arr.length ? Math.max(...arr.map(x=>x.id))+1 : 1; }
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(name==='workers') renderWorkers();
+  if(name==='villas')  renderVillas();
+  if(name==='tasks')   renderTasks();
+  if(name==='reports') renderReports();
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+function init() {
+  const now = new Date();
+  document.getElementById('headerDate').textContent =
+    now.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  renderDaily();
+}
+
+// ══════════════════════════════════════════════
+// DAILY PAGE
+// ══════════════════════════════════════════════
+function renderDaily() {
+  const container = document.getElementById('daysContainer');
+  if (!D.days.length) {
+    container.innerHTML = `<div class="empty"><div class="icon">📋</div><h3>لا توجد أيام مسجلة</h3><p>اضغط "يوم جديد" لتبدأ</p></div>`;
+    updateStats(); return;
+  }
+  container.innerHTML = '';
+  [...D.days].reverse().forEach((day, ri) => {
+    const idx = D.days.length - 1 - ri;
+    container.appendChild(buildDayCard(day, idx));
+  });
+  updateStats();
+}
+
+function buildDayCard(day, di) {
+  const card = document.createElement('div');
+  card.className = 'day-card';
+  const hours = day.rows.reduce((s,r)=>s+(parseFloat(r.hours)||0),0);
+  const done  = day.rows.filter(r=>r.status==='تم ✓').length;
+  card.innerHTML = `
+    <div class="day-head">
+      <div>
+        <div class="day-title">📅 ${day.date}</div>
+        <div class="day-meta">${day.rows.length} عامل · ${hours} ساعة · ${done} تم ✓</div>
+      </div>
+      <div class="day-actions">
+        <button class="icon-btn" onclick="addRowToDay(${di})">+ عامل</button>
+        <button class="icon-btn" onclick="deleteDay(${di})">🗑️ حذف</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="min-width:140px">العامل</th>
+          <th style="min-width:100px">الفيلا</th>
+          <th style="min-width:160px">الشغل</th>
+          <th style="min-width:80px">النسبة</th>
+          <th style="min-width:130px">الحالة</th>
+          <th style="min-width:70px">ساعات</th>
+          <th style="min-width:160px">ملاحظات</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="tb-${di}"></tbody>
+      </table>
+    </div>`;
+  const tb = card.querySelector(`#tb-${di}`);
+  day.rows.forEach((_,ri) => tb.appendChild(buildRow(di,ri)));
+  return card;
+}
+
+function buildRow(di, ri) {
+  const row = D.days[di].rows[ri];
+  const tr  = document.createElement('tr');
+  const workerOpts = D.workers.map(w=>`<option ${w.name===row.name?'selected':''}>${w.name}</option>`).join('');
+  const villaOpts  = D.villas.map(v=>`<option ${v.num===row.villa?'selected':''}>${v.num}</option>`).join('');
+  const taskOpts   = D.tasks.map(t=>`<option ${t.name===row.task?'selected':''}>${t.name}</option>`).join('');
+  const statusOpts = ["قيد التنفيذ","تم ✓","موقف","لم يبدأ"].map(s=>`<option ${s===row.status?'selected':''}>${s}</option>`).join('');
+  tr.innerHTML = `
+    <td><select onchange="ur(${di},${ri},'name',this.value)" style="font-weight:700;color:var(--navy)">${workerOpts}</select></td>
+    <td><select onchange="ur(${di},${ri},'villa',this.value)">${villaOpts}</select></td>
+    <td><select onchange="ur(${di},${ri},'task',this.value)">${taskOpts}</select></td>
+    <td><input type="text" value="${row.pct}" placeholder="75%" onchange="ur(${di},${ri},'pct',this.value)" style="width:70px;text-align:center"></td>
+    <td><select onchange="ur(${di},${ri},'status',this.value)">${statusOpts}</select></td>
+    <td><input type="number" value="${row.hours}" min="0" max="24" onchange="ur(${di},${ri},'hours',this.value)" style="width:56px;text-align:center"></td>
+    <td><input type="text" value="${row.notes}" placeholder="ملاحظات..." onchange="ur(${di},${ri},'notes',this.value)"></td>
+    <td><button onclick="deleteRow(${di},${ri})" style="background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:1rem">✕</button></td>`;
+  return tr;
+}
+
+function ur(di,ri,field,val) { D.days[di].rows[ri][field]=val; save(); updateStats(); }
+
+function addNewDay() {
+  const now = new Date();
+  const date = now.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const iso  = now.toISOString().split('T')[0];
+  D.days.push({
+    date, iso,
+    rows: D.workers.map(w=>({name:w.name,villa:w.villa,task:w.task,pct:w.pct,status:"قيد التنفيذ",hours:8,notes:""}))
+  });
+  save(); renderDaily();
+  toast("✅ تم إضافة يوم جديد");
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function addRowToDay(di) {
+  const w = D.workers[0] || {};
+  D.days[di].rows.push({name:w.name||"",villa:D.villas[0]?.num||"",task:D.tasks[0]?.name||"",pct:"",status:"قيد التنفيذ",hours:8,notes:""});
+  save(); renderDaily();
+}
+
+function deleteRow(di,ri) {
+  D.days[di].rows.splice(ri,1);
+  if(!D.days[di].rows.length) D.days.splice(di,1);
+  save(); renderDaily();
+}
+
+function deleteDay(di) {
+  if(!confirm('هتمسح اليوم ده كامل؟')) return;
+  D.days.splice(di,1); save(); renderDaily();
+  toast("🗑️ تم حذف اليوم");
+}
+
+function updateStats() {
+  const allRows = D.days.flatMap(d=>d.rows);
+  document.getElementById('s-days').textContent  = D.days.length;
+  document.getElementById('s-tasks').textContent = allRows.length;
+  document.getElementById('s-done').textContent  = allRows.filter(r=>r.status==='تم ✓').length;
+  document.getElementById('s-hours').textContent = allRows.reduce((s,r)=>s+(parseFloat(r.hours)||0),0);
+}
+
+// ══════════════════════════════════════════════
+// WORKERS PAGE
+// ══════════════════════════════════════════════
+function renderWorkers() {
+  // populate dropdowns
+  const wv = document.getElementById('wVilla');
+  const wt = document.getElementById('wTask');
+  wv.innerHTML = '<option value="">اختار فيلا</option>' + D.villas.map(v=>`<option>${v.num}</option>`).join('');
+  wt.innerHTML = '<option value="">اختار شغل</option>' + D.tasks.map(t=>`<option>${t.name}</option>`).join('');
+
+  const el = document.getElementById('workersList');
+  if(!D.workers.length){el.innerHTML='<div class="empty"><div class="icon">👷</div><h3>لا يوجد عمال</h3></div>';return}
+  el.innerHTML = D.workers.map((w,i)=>`
+    <div class="list-item">
+      <div>
+        <div class="name">👷 ${w.name}</div>
+        <div class="sub">🏠 فيلا ${w.villa} &nbsp;|&nbsp; 🔧 ${w.task} &nbsp;|&nbsp; ${w.pct ? '📊 '+w.pct : '—'}</div>
+      </div>
+      <button class="del-btn" onclick="deleteWorker(${i})">حذف</button>
+    </div>`).join('');
+}
+
+function addWorker() {
+  const name  = document.getElementById('wName').value.trim();
+  const villa = document.getElementById('wVilla').value;
+  const task  = document.getElementById('wTask').value;
+  const pct   = document.getElementById('wPct').value.trim();
+  if(!name){toast("⚠️ اكتب اسم العامل");return}
+  D.workers.push({id:nextId(D.workers),name,villa,task,pct});
+  save(); renderWorkers();
+  document.getElementById('wName').value='';
+  document.getElementById('wPct').value='';
+  toast(`✅ تم إضافة ${name}`);
+}
+
+function deleteWorker(i) {
+  if(!confirm(`هتحذف ${D.workers[i].name}؟`)) return;
+  D.workers.splice(i,1); save(); renderWorkers();
+  toast("🗑️ تم الحذف");
+}
+
+// ══════════════════════════════════════════════
+// VILLAS PAGE
+// ══════════════════════════════════════════════
+function renderVillas() {
+  const el = document.getElementById('villasList');
+  if(!D.villas.length){el.innerHTML='<div class="empty"><div class="icon">🏠</div><h3>لا توجد فيلات</h3></div>';return}
+  el.innerHTML = D.villas.map((v,i)=>`
+    <div class="list-item">
+      <div>
+        <div class="name">🏠 فيلا ${v.num}${v.block?' — '+v.block:''}</div>
+        <div class="sub">${v.owner?'👤 '+v.owner:'لا يوجد مالك مسجل'}</div>
+      </div>
+      <button class="del-btn" onclick="deleteVilla(${i})">حذف</button>
+    </div>`).join('');
+}
+
+function addVilla() {
+  const num   = document.getElementById('vNum').value.trim();
+  const block = document.getElementById('vBlock').value.trim();
+  const owner = document.getElementById('vOwner').value.trim();
+  if(!num){toast("⚠️ اكتب رقم الفيلا");return}
+  if(D.villas.find(v=>v.num===num)){toast("⚠️ الفيلا دي موجودة بالفعل");return}
+  D.villas.push({id:nextId(D.villas),num,block,owner});
+  save(); renderVillas();
+  document.getElementById('vNum').value='';
+  document.getElementById('vBlock').value='';
+  document.getElementById('vOwner').value='';
+  toast(`✅ تم إضافة فيلا ${num}`);
+}
+
+function deleteVilla(i) {
+  if(!confirm(`هتحذف فيلا ${D.villas[i].num}؟`)) return;
+  D.villas.splice(i,1); save(); renderVillas();
+  toast("🗑️ تم الحذف");
+}
+
+// ══════════════════════════════════════════════
+// TASKS PAGE
+// ══════════════════════════════════════════════
+function renderTasks() {
+  const cats = [...new Set(D.tasks.map(t=>t.category||'عام'))];
+  const el = document.getElementById('tasksList');
+  if(!D.tasks.length){el.innerHTML='<div class="empty"><div class="icon">🔧</div><h3>لا توجد أعمال</h3></div>';return}
+  el.innerHTML = cats.map(cat=>{
+    const items = D.tasks.filter(t=>(t.category||'عام')===cat);
+    return `<div style="margin-bottom:8px">
+      <div style="font-size:.76rem;font-weight:800;color:var(--muted);padding:4px 0 6px">${cat}</div>
+      ${items.map(t=>{
+        const i = D.tasks.indexOf(t);
+        return `<div class="list-item" style="margin-bottom:5px">
+          <div class="name">🔧 ${t.name}</div>
+          <button class="del-btn" onclick="deleteTask(${i})">حذف</button>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+function addTask() {
+  const name     = document.getElementById('tName').value.trim();
+  const category = document.getElementById('tCategory').value.trim() || 'عام';
+  if(!name){toast("⚠️ اكتب اسم العمل");return}
+  if(D.tasks.find(t=>t.name===name)){toast("⚠️ العمل ده موجود بالفعل");return}
+  D.tasks.push({id:nextId(D.tasks),name,category});
+  save(); renderTasks();
+  document.getElementById('tName').value='';
+  document.getElementById('tCategory').value='';
+  toast(`✅ تم إضافة "${name}"`);
+}
+
+function deleteTask(i) {
+  if(!confirm(`هتحذف "${D.tasks[i].name}"؟`)) return;
+  D.tasks.splice(i,1); save(); renderTasks();
+  toast("🗑️ تم الحذف");
+}
+
+// ══════════════════════════════════════════════
+// REPORTS PAGE
+// ══════════════════════════════════════════════
+function renderReports() {
+  const allRows = D.days.flatMap(d=>d.rows);
+  const done    = allRows.filter(r=>r.status==='تم ✓').length;
+  document.getElementById('r-workers').textContent    = D.workers.length;
+  document.getElementById('r-villas').textContent     = D.villas.length;
+  document.getElementById('r-tasks-total').textContent= allRows.length;
+  document.getElementById('r-done-pct').textContent   = allRows.length ? Math.round(done/allRows.length*100)+'%' : '0%';
+
+  // workers table
+  const rw = document.getElementById('rWorkers');
+  rw.innerHTML = D.workers.map(w=>{
+    const rows  = allRows.filter(r=>r.name===w.name);
+    const wDone = rows.filter(r=>r.status==='تم ✓').length;
+    const hours = rows.reduce((s,r)=>s+(parseFloat(r.hours)||0),0);
+    const last  = rows.length ? rows[rows.length-1].task : '—';
+    return `<tr>
+      <td style="font-weight:700;text-align:right">${w.name}</td>
+      <td>${rows.length}</td>
+      <td><span class="tag tag-green">${wDone} ✓</span></td>
+      <td>${hours}</td>
+      <td style="text-align:right;font-size:.8rem;color:var(--muted)">${last}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">لا توجد بيانات</td></tr>';
+
+  // villas table
+  const rv = document.getElementById('rVillas');
+  rv.innerHTML = D.villas.map(v=>{
+    const rows  = allRows.filter(r=>r.villa===v.num || r.villa.includes(v.num));
+    const vDone = rows.filter(r=>r.status==='تم ✓').length;
+    const hours = rows.reduce((s,r)=>s+(parseFloat(r.hours)||0),0);
+    const last  = rows.length ? rows[rows.length-1].task : '—';
+    return `<tr>
+      <td style="font-weight:700">فيلا ${v.num}</td>
+      <td>${rows.length}</td>
+      <td><span class="tag tag-green">${vDone} ✓</span></td>
+      <td>${hours}</td>
+      <td style="text-align:right;font-size:.8rem;color:var(--muted)">${last}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">لا توجد بيانات</td></tr>';
+}
+
+// ══════════════════════════════════════════════
+// EXCEL EXPORT
+// ══════════════════════════════════════════════
+function exportExcel() {
+  if(!D.days.length){toast("⚠️ لا توجد بيانات");return}
+  const wb = XLSX.utils.book_new();
+
+  // summary sheet
+  const sumRows = [["التاريخ","اسم العامل","الفيلا","الشغل","النسبة","الحالة","ساعات","ملاحظات"]];
+  D.days.forEach(day => day.rows.forEach(r =>
+    sumRows.push([day.date,r.name,r.villa,r.task,r.pct,r.status,r.hours,r.notes])
+  ));
+  const ws0 = XLSX.utils.aoa_to_sheet(sumRows);
+  ws0['!cols'] = [{wch:24},{wch:18},{wch:12},{wch:22},{wch:10},{wch:14},{wch:8},{wch:28}];
+  XLSX.utils.book_append_sheet(wb, ws0, "ملخص كل الأيام");
+
+  // sheet per day
+  D.days.forEach(day => {
+    const rows = [["اسم العامل","الفيلا","الشغل","النسبة","الحالة","ساعات","ملاحظات"]];
+    day.rows.forEach(r => rows.push([r.name,r.villa,r.task,r.pct,r.status,r.hours,r.notes]));
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{wch:18},{wch:12},{wch:22},{wch:10},{wch:14},{wch:8},{wch:28}];
+    const name = (day.iso||'').substring(0,31) || day.date.substring(0,31);
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  });
+
+  // workers sheet
+  const wkRows = [["الاسم","الفيلا","الشغل الافتراضي","النسبة"]];
+  D.workers.forEach(w => wkRows.push([w.name,w.villa,w.task,w.pct]));
+  const wsW = XLSX.utils.aoa_to_sheet(wkRows);
+  XLSX.utils.book_append_sheet(wb, wsW, "بيانات العمال");
+
+  XLSX.writeFile(wb, `سجل_الأعمال_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast("📥 تم تحميل Excel!");
+}
+
+// ══════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 3000);
+}
+
+init();
+
+// ══════════════════════════════════════════════
+// EXPORT IMAGE / PDF
+// ══════════════════════════════════════════════
+function getTodayRows() {
+  if (!D.days.length) return null;
+  // last added day
+  return D.days[D.days.length - 1];
+}
+
+function buildPrintTable(day) {
+  const tbody = document.getElementById('printBody');
+  tbody.innerHTML = '';
+  day.rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="name-cell">${r.name}</td>
+      <td>${r.villa}</td>
+      <td>${r.task}</td>
+      <td style="font-weight:700;color:${pctColor(r.pct)}">${r.pct || '—'}</td>
+      <td style="font-weight:700;color:${statusColor(r.status)}">${r.status}</td>
+      <td>${r.hours}</td>
+      <td style="text-align:right;color:#64748b">${r.notes || ''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function pctColor(p){
+  const n = parseFloat(p);
+  if(!p||isNaN(n)) return '#94a3b8';
+  if(n>=80) return '#16a34a';
+  if(n>=50) return '#ca8a04';
+  return '#dc2626';
+}
+function statusColor(s){
+  if(s==='تم ✓') return '#16a34a';
+  if(s==='موقف') return '#dc2626';
+  if(s==='قيد التنفيذ') return '#ca8a04';
+  return '#94a3b8';
+}
+
+function openPreview(day) {
+  document.getElementById('printTitle').textContent   = '📋 تقرير يوم ' + day.date;
+  document.getElementById('printSubtitle').textContent =
+    day.rows.length + ' عامل  |  ' +
+    day.rows.reduce((s,r)=>s+(parseFloat(r.hours)||0),0) + ' ساعة  |  ' +
+    day.rows.filter(r=>r.status==='تم ✓').length + ' تم ✓';
+  buildPrintTable(day);
+  const overlay = document.getElementById('previewOverlay');
+  overlay.classList.add('open');
+  document.getElementById('previewSpinner').style.display = 'flex';
+  document.getElementById('previewContent').style.display = 'none';
+  // short delay so fonts render
+  setTimeout(() => {
+    document.getElementById('previewSpinner').style.display = 'none';
+    document.getElementById('previewContent').style.display = 'flex';
+  }, 600);
+}
+
+function closePreview() {
+  document.getElementById('previewOverlay').classList.remove('open');
+}
+document.getElementById('previewOverlay').addEventListener('click', function(e){
+  if(e.target===this) closePreview();
+});
+
+function exportTodayImage() {
+  const day = getTodayRows();
+  if(!day){toast('⚠️ لا توجد بيانات لليوم');return}
+  openPreview(day);
+}
+
+function exportTodayPDF() {
+  const day = getTodayRows();
+  if(!day){toast('⚠️ لا توجد بيانات لليوم');return}
+  openPreview(day);
+}
+
+async function doDownloadImage() {
+  const el = document.getElementById('printWrap');
+  toast('⏳ جاري التجهيز...');
+  try {
+    const canvas = await html2canvas(el, {
+      scale: 2.5,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false
+    });
+    const link = document.createElement('a');
+    link.download = 'تقرير_اليوم_' + new Date().toISOString().split('T')[0] + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    toast('✅ تم تحميل الصورة!');
+  } catch(e) {
+    toast('❌ حصل خطأ: ' + e.message);
+  }
+}
+
+async function doDownloadPDF() {
+  const el = document.getElementById('printWrap');
+  toast('⏳ جاري التجهيز...');
+  try {
+    const canvas = await html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false
+    });
+    const imgData = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pdfW = pdf.internal.pageSize.getWidth();
+    const pdfH = pdf.internal.pageSize.getHeight();
+    const ratio = canvas.width / canvas.height;
+    let imgW = pdfW - 20;
+    let imgH = imgW / ratio;
+    if (imgH > pdfH - 20) { imgH = pdfH - 20; imgW = imgH * ratio; }
+    const x = (pdfW - imgW) / 2;
+    const y = (pdfH - imgH) / 2;
+    pdf.addImage(imgData, 'PNG', x, y, imgW, imgH);
+    pdf.save('تقرير_اليوم_' + new Date().toISOString().split('T')[0] + '.pdf');
+    toast('✅ تم تحميل PDF!');
+  } catch(e) {
+    toast('❌ حصل خطأ: ' + e.message);
+  }
+}
+
+</script>
+
+<!-- PWA INSTALL BANNER -->
+<div id="installBanner">
+  <div class="install-text">
+    📲 ثبّت التطبيق على جهازك
+    <span>اشتغل بدون انترنت وبشكل أسرع</span>
+  </div>
+  <div class="install-btns">
+    <button class="btn-install" onclick="doInstall()">تثبيت</button>
+    <button class="btn-dismiss" onclick="dismissInstall()">لاحقاً</button>
+  </div>
+</div>
+<div id="offlineBadge">📵 غير متصل</div>
+
+<script>
+// ══════════════════════════════════════════════
+// PWA SERVICE WORKER
+// ══════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      console.log('SW registered:', reg.scope);
+    }).catch(err => console.log('SW error:', err));
+  });
+}
+
+// ══════════════════════════════════════════════
+// INSTALL PROMPT
+// ══════════════════════════════════════════════
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const dismissed = localStorage.getItem('pwa_dismissed');
+  if (!dismissed) {
+    setTimeout(() => {
+      document.getElementById('installBanner').classList.add('show');
+    }, 2000);
+  }
+});
+
+function doInstall() {
+  document.getElementById('installBanner').classList.remove('show');
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') {
+        toast('✅ تم تثبيت التطبيق بنجاح!');
+      }
+      deferredPrompt = null;
+    });
+  }
+}
+
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('pwa_dismissed', '1');
+}
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner').classList.remove('show');
+  toast('🎉 تم تثبيت التطبيق على جهازك!');
+  deferredPrompt = null;
+});
+
+// ══════════════════════════════════════════════
+// OFFLINE DETECTION
+// ══════════════════════════════════════════════
+function updateOnlineStatus() {
+  const badge = document.getElementById('offlineBadge');
+  if (!navigator.onLine) {
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+updateOnlineStatus();
+</script>
+
+</body>
+</html>

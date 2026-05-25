@@ -1,0 +1,35 @@
+{
+  "name": "سجل الأعمال اليومي",
+  "short_name": "سجل الأعمال",
+  "description": "تطبيق لتسجيل أعمال العمال اليومية",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1a2744",
+  "theme_color": "#1a2744",
+  "orientation": "any",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    {
+      "name": "يوم جديد",
+      "short_name": "يوم جديد",
+      "description": "إضافة يوم عمل جديد",
+      "url": "./index.html#daily"
+    }
+  ]
+}
